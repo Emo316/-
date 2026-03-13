@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>太空射擊大戰</title>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; color: white; font-family: Arial, sans-serif; }
+        canvas { border: 2px solid #fff; background: #050505; }
+        #ui { position: absolute; top: 20px; left: 20px; font-size: 24px; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">分數: <span id="score">0</span></div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreElement = document.getElementById('score');
+
+    // 畫布尺寸
+    canvas.width = 400;
+    canvas.height = 600;
+
+    let score = 0;
+    let gameOver = false;
+
+    // 1. 玩家設定
+    const player = {
+        x: canvas.width / 2 - 15,
+        y: canvas.height - 50,
+        w: 30,
+        h: 30,
+        speed: 5,
+        color: '#00ffcc'
+    };
+
+    // 2. 陣列儲存子彈和敵人
+    let bullets = [];
+    let enemies = [];
+
+    // 控制按鍵
+    const keys = {};
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    // 3. 產生敵人功能
+    function spawnEnemy() {
+        if (gameOver) return;
+        const size = Math.random() * 30 + 20;
+        enemies.push({
+            x: Math.random() * (canvas.width - size),
+            y: -size,
+            w: size,
+            h: size,
+            speed: Math.random() * 2 + 1,
+            color: '#ff4d4d'
+        });
+        setTimeout(spawnEnemy, 1000); // 每秒產生一個
+    }
+
+    // 4. 核心更新邏輯
+    function update() {
+        if (gameOver) return;
+
+        // 玩家移動
+        if (keys['ArrowLeft'] && player.x > 0) player.x -= player.speed;
+        if (keys['ArrowRight'] && player.x < canvas.width - player.w) player.x += player.speed;
+        
+        // 發射子彈 (空白鍵)
+        if (keys['Space']) {
+            if (bullets.length === 0 || bullets[bullets.length-1].y < player.y - 100) {
+                bullets.push({ x: player.x + player.w/2 - 2, y: player.y, w: 4, h: 10, speed: 7 });
+            }
+        }
+
+        // 子彈移動
+        bullets.forEach((b, i) => {
+            b.y -= b.speed;
+            if (b.y < 0) bullets.splice(i, 1);
+        });
+
+        // 敵人移動
+        enemies.forEach((en, i) => {
+            en.y += en.speed;
+            
+            // 檢查是否撞到玩家
+            if (en.x < player.x + player.w && en.x + en.w > player.x && en.y < player.y + player.h && en.y + en.h > player.y) {
+                gameOver = true;
+                alert("遊戲結束！最終得分: " + score);
+                location.reload();
+            }
+
+            // 檢查是否漏掉敵人
+            if (en.y > canvas.height) enemies.splice(i, 1);
+        });
+
+        // 碰撞偵測 (子彈打中敵人)
+        bullets.forEach((b, bi) => {
+            enemies.forEach((en, ei) => {
+                if (b.x < en.x + en.w && b.x + b.w > en.x && b.y < en.y + en.h && b.y + b.h > en.y) {
+                    enemies.splice(ei, 1);
+                    bullets.splice(bi, 1);
+                    score += 10;
+                    scoreElement.innerText = score;
+                }
+            });
+        });
+    }
+
+    // 5. 繪製圖形
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 畫玩家
+        ctx.fillStyle = player.color;
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+
+        // 畫子彈
+        ctx.fillStyle = '#fff700';
+        bullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+
+        // 畫敵人
+        enemies.forEach(en => {
+            ctx.fillStyle = en.color;
+            ctx.fillRect(en.x, en.y, en.w, en.h);
+        });
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+    }
+
+    // 啟動遊戲
+    spawnEnemy();
+    gameLoop();
+
+</script>
+</body>
+</html>
